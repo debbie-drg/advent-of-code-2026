@@ -15,7 +15,7 @@ pub fn parse_square_positions(input: &str) -> HashSet<(i64, i64)> {
 }
 
 pub fn is_square(position_1: (i64, i64), position_2: (i64, i64)) -> bool {
-    (position_1.0 - position_2.0).abs() == (position_1.1 - position_2.1).abs()
+    position_1.0 - position_2.0 == position_1.1 - position_2.1
 }
 
 pub fn other_corners(position_1: (i64, i64), position_2: (i64, i64)) -> Option<((i64, i64), (i64, i64))> {
@@ -41,7 +41,7 @@ pub fn part_one(input: &str) -> Option<u64> {
             .filter(|other_corner| corners.contains(&(other_corner.0, corner.1)))
             .count() as u64;
     }
-    Some(count / 2)
+    Some(count)
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
