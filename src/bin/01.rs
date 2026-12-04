@@ -2,7 +2,10 @@ use std::collections::HashMap;
 advent_of_code::solution!(1);
 
 pub fn parse_numbers(input: &str) -> Vec<u64> {
-    input.split('\n').filter_map(|line| line.parse::<u64>().ok()).collect()
+    input
+        .split('\n')
+        .filter_map(|line| line.parse::<u64>().ok())
+        .collect()
 }
 
 pub fn get_counts(numbers: Vec<u64>) -> HashMap<u64, u64> {

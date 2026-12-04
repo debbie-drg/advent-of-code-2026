@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 advent_of_code::solution!(2);
 
-const PATTERN : &str = "roygbv";
+const PATTERN: &str = "roygbv";
 
 pub fn distance_next(current: char, next: char) -> i64 {
     let start_index = PATTERN.find(current).unwrap() as i64;
@@ -19,7 +19,12 @@ pub fn part_one(input: &str) -> Option<i64> {
     let mut input = input.to_owned();
     input.insert(0, 'r');
     let char_vec = input.chars().collect::<Vec<char>>();
-    Some(char_vec.windows(2).map(|a| distance_next(a[0], a[1])).sum::<i64>())
+    Some(
+        char_vec
+            .windows(2)
+            .map(|a| distance_next(a[0], a[1]))
+            .sum::<i64>(),
+    )
 }
 
 pub fn part_two(input: &str) -> Option<i64> {
