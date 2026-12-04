@@ -24,11 +24,16 @@ pub fn other_corners(
 ) -> Option<((i64, i64), (i64, i64))> {
     let (a, b) = position_1;
     let (c, d) = position_2;
-    if (c - a + d - b) % 2 != 0 {
+    let diag_1 = c - a;
+    let diag_2 = b - d;
+    if (diag_1 + diag_2) % 2 != 0 {
         return None;
     }
-    let point_1 = ((a + c + b - d) / 2, (-a + b + c + d) / 2);
-    let point_2 = ((a + c - b + d) / 2, (a + b - c + d) / 2);
+    if !((diag_1 * diag_2 > 0) || diag_2 == 0) {
+        return None;
+    }
+    let point_1 = ((a + c + diag_2) / 2, (diag_1 + b + d) / 2);
+    let point_2 = ((a + c - diag_2) / 2, (-diag_1 + b + d) / 2);
     Some((point_1, point_2))
 }
 
@@ -59,7 +64,7 @@ pub fn part_two(input: &str) -> Option<u64> {
             .filter(|result_corners| corners.contains(&result_corners.1))
             .count() as u64;
     }
-    Some(count / 2)
+    Some(count)
 }
 
 #[cfg(test)]
