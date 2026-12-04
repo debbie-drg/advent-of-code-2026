@@ -16,7 +16,7 @@ pub fn distance_next(current: char, next: char) -> i64 {
 }
 
 pub fn part_one(input: &str) -> Option<i64> {
-    let mut input = input.to_owned();
+    let mut input = input.trim().to_owned();
     input.insert(0, 'r');
     let char_vec = input.chars().collect::<Vec<char>>();
     Some(
@@ -29,7 +29,7 @@ pub fn part_one(input: &str) -> Option<i64> {
 
 pub fn part_two(input: &str) -> Option<i64> {
     let mut counts = HashMap::new();
-    for char in input.chars() {
+    for char in input.trim().chars() {
         *counts.entry(char).or_insert(0) += 1
     }
     counts.entry('r').or_insert(0);
