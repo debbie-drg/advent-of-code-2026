@@ -60,8 +60,9 @@ pub fn part_two(input: &str) -> Option<u64> {
         count += corners_vec
             .iter()
             .filter_map(|other_corner| other_corners(corner, *other_corner))
-            .filter(|result_corners| corners.contains(&result_corners.0))
-            .filter(|result_corners| corners.contains(&result_corners.1))
+            .filter(|result_corners| {
+                corners.contains(&result_corners.0) && corners.contains(&result_corners.1)
+            })
             .count() as u64;
     }
     Some(count)
