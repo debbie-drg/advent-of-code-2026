@@ -1,20 +1,20 @@
 advent_of_code::solution!(4);
 
-pub fn populated_letters(line: &str) -> Vec<(usize, char)> {
+fn populated_letters(line: &str) -> Vec<(usize, char)> {
     line.chars()
         .enumerate()
         .filter(|&(_, char)| char != '?')
         .collect()
 }
 
-pub fn check_validity(letters: &[(usize, char)], period: usize) -> bool {
+fn check_validity(letters: &[(usize, char)], period: usize) -> bool {
     let mut slots = vec![None; period];
     letters
         .iter()
         .all(|&(pos, c)| *slots[pos % period].get_or_insert(c) == c)
 }
 
-pub fn min_dist(line: &str) -> usize {
+fn min_dist(line: &str) -> usize {
     let letters = populated_letters(line);
     (1..=line.len())
         .find(|&period| check_validity(&letters, period))

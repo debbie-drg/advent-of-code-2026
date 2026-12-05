@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 advent_of_code::solution!(3);
 
-pub fn parse_square_positions(input: &str) -> HashSet<(i64, i64)> {
+fn parse_square_positions(input: &str) -> HashSet<(i64, i64)> {
     input
         .lines()
         .enumerate()
@@ -14,11 +14,11 @@ pub fn parse_square_positions(input: &str) -> HashSet<(i64, i64)> {
         .collect()
 }
 
-pub fn is_square(position_1: (i64, i64), position_2: (i64, i64)) -> bool {
+fn is_square(position_1: (i64, i64), position_2: (i64, i64)) -> bool {
     position_1.0 - position_2.0 == position_1.1 - position_2.1
 }
 
-pub fn other_corners(
+fn other_corners(
     position_1: (i64, i64),
     position_2: (i64, i64),
 ) -> Option<((i64, i64), (i64, i64))> {

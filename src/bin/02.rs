@@ -4,14 +4,14 @@ advent_of_code::solution!(2);
 
 const PATTERN: &str = "roygbv";
 
-pub fn distance_next(current: char, next: char) -> i64 {
-    let start_index = PATTERN.find(current).unwrap() as i64;
-    let end_index = PATTERN.find(next).unwrap() as i64;
+fn distance_next(current: char, next: char) -> Option<i64> {
+    let start_index = PATTERN.find(current)? as i64;
+    let end_index = PATTERN.find(next)? as i64;
     let result = (end_index - start_index).rem_euclid(6);
     if result == 0 {
-        PATTERN.len() as i64
+        Some(PATTERN.len() as i64)
     } else {
-        result
+        Some(result)
     }
 }
 
@@ -22,7 +22,7 @@ pub fn part_one(input: &str) -> Option<i64> {
     Some(
         char_vec
             .windows(2)
-            .map(|a| distance_next(a[0], a[1]))
+            .filter_map(|a| distance_next(a[0], a[1]))
             .sum::<i64>(),
     )
 }
@@ -36,11 +36,11 @@ pub fn part_two(input: &str) -> Option<i64> {
     let mut current: char = 'r';
     let mut distance: i64 = 0;
     while !counts.is_empty() {
-        distance += 6 * counts.remove(&current).unwrap();
+        distance += 6 * counts.remove(&current)?;
         let mut current_dist = 0;
         let mut next = 'n';
         for remaining in counts.keys() {
-            let distance = distance_next(current, *remaining);
+            let distance = distance_next(current, *remaining)?;
             if distance > current_dist {
                 next = *remaining;
                 current_dist = distance;
@@ -51,7 +51,7 @@ pub fn part_two(input: &str) -> Option<i64> {
         }
         current = next;
         distance += current_dist;
-        *counts.get_mut(&next).unwrap() -= 1;
+        *counts.get_mut(&next)? -= 1;
     }
     Some(distance)
 }
