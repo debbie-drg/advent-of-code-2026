@@ -1,41 +1,61 @@
 advent_of_code::solution!(5);
+use Button::*;
 use std::collections::HashSet;
 
-fn button_press(button: &str, value: i64) -> i64 {
-    if button == "oct" {
-        format!("{value:o}").parse::<i64>().unwrap()
-    } else if button == "bksp" {
-        value / 10
-    } else if button.starts_with("/") {
-        value / button.trim_prefix("/").parse::<i64>().unwrap()
-    } else if button.starts_with("*") {
-        value * button.trim_prefix("*").parse::<i64>().unwrap()
-    } else if button.contains("->") {
-        let mut split_button = button.split("->");
-        let first = split_button.next().unwrap();
-        let second = split_button.next().unwrap();
-        format!("{value}")
-            .replace(first, second)
-            .parse::<i64>()
-            .unwrap()
-    } else {
-        if value == 0 {
-            button.parse::<i64>().unwrap()
-        } else {
-            format!("{value}{button}").parse::<i64>().unwrap()
+enum Button {
+    Append(i64),
+    Multiply(i64),
+    Divide(i64),
+    Replace(String, String),
+    Octal,
+    Backspace,
+}
+
+fn button_press(button: &Button, value: i64) -> i64 {
+    match button {
+        Append(a) => {
+            if value == 0 {
+                *a
+            } else {
+                value * 10 + a
+            }
         }
+        Multiply(a) => value * a,
+        Divide(a) => value / a,
+        Replace(a, b) => format!("{value}").replace(a, &b).parse::<i64>().unwrap(),
+        Octal => format!("{value:o}").parse::<i64>().unwrap(),
+        Backspace => value / 10,
     }
 }
 
-pub fn parse_buttons(input: &str) -> Vec<&str> {
-    input
-        .trim()
-        .split(" ")
-        .map(|button| button.trim_prefix("[").trim_suffix("]"))
-        .collect()
+fn parse_button(button: &str) -> Button {
+    let button = button.trim_prefix("[").trim_suffix("]");
+    if button == "oct" {
+        return Button::Octal;
+    }
+    if button == "bksp" {
+        return Button::Backspace;
+    }
+    if button.starts_with("/") {
+        return Button::Divide(button.trim_prefix("/").parse::<i64>().unwrap());
+    }
+    if button.starts_with("*") {
+        return Button::Multiply(button.trim_prefix("*").parse::<i64>().unwrap());
+    }
+    if button.contains("->") {
+        let mut split_button = button.split("->");
+        let first = split_button.next().unwrap();
+        let second = split_button.next().unwrap();
+        return Button::Replace(first.to_owned(), second.to_owned());
+    }
+    Button::Append(button.parse::<i64>().unwrap())
 }
 
-pub fn all_combinations(buttons: Vec<&str>, max_length: Option<usize>) -> HashSet<i64> {
+fn parse_buttons(input: &str) -> Vec<Button> {
+    input.trim().split(" ").map(parse_button).collect()
+}
+
+fn all_combinations(buttons: Vec<Button>, max_length: Option<usize>) -> HashSet<i64> {
     let mut previous_states: HashSet<i64> = HashSet::new();
     let mut next_states: HashSet<i64> = HashSet::new();
     let mut accessible_values: HashSet<i64> = HashSet::new();
