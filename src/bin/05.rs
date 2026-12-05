@@ -22,7 +22,7 @@ fn button_press(button: &Button, value: i64) -> i64 {
         }
         Multiply(a) => value * a,
         Divide(a) => value / a,
-        Replace(a, b) => format!("{value}").replace(a, &b).parse::<i64>().unwrap(),
+        Replace(a, b) => format!("{value}").replace(a, b).parse::<i64>().unwrap(),
         Octal => format!("{value:o}").parse::<i64>().unwrap(),
         Backspace => value / 10,
     }
