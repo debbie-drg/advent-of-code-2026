@@ -74,17 +74,17 @@ fn build_grid(neighbours: &HashMap<u64, HashSet<u64>>) -> Option<Vec<Vec<u64>>> 
     Some(grid)
 }
 
+fn parse_grid(input: &str) -> Option<Vec<Vec<u64>>> {
+    build_grid(&get_neighbours(&get_edges(input)))
+}
+
 pub fn part_one(input: &str) -> Option<u64> {
-    let edges = get_edges(input);
-    let neighbours = get_neighbours(&edges);
-    let grid = build_grid(&neighbours)?;
+    let grid = parse_grid(&input)?;
     Some(grid[grid.len() / 2][grid.len() / 2])
 }
 
 pub fn part_two(input: &str) -> Option<String> {
-    let edges = get_edges(input);
-    let neighbours = get_neighbours(&edges);
-    let grid = build_grid(&neighbours)?;
+    let grid = parse_grid(&input)?;
     let coordinates_to_find: HashSet<u64> = HashSet::from([1, 2, 3, 2026]);
     let mut coordinates = HashMap::new();
     for (row_index, row) in grid.iter().enumerate() {
