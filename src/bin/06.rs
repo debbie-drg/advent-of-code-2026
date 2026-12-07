@@ -79,12 +79,12 @@ fn parse_grid(input: &str) -> Option<Vec<Vec<u64>>> {
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let grid = parse_grid(&input)?;
+    let grid = parse_grid(input)?;
     Some(grid[grid.len() / 2][grid.len() / 2])
 }
 
 pub fn part_two(input: &str) -> Option<String> {
-    let grid = parse_grid(&input)?;
+    let grid = parse_grid(input)?;
     let coordinates_to_find: HashSet<u64> = HashSet::from([1, 2, 3, 2026]);
     let mut coordinates = HashMap::new();
     for (row_index, row) in grid.iter().enumerate() {
