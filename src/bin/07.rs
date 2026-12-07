@@ -1,14 +1,14 @@
 advent_of_code::solution!(7);
 use Location::*;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::fmt;
 use std::ops::{Add, Sub};
 use std::str::FromStr;
 
 #[derive(Clone, Copy)]
 struct Point {
-    x: i64,
-    y: i64,
+    x: f64,
+    y: f64,
 }
 
 impl Add for Point {
@@ -33,13 +33,6 @@ impl Sub for Point {
     }
 }
 
-fn midpoint(point_1: Point, point_2: Point) -> Point {
-    Point {
-        x: (point_1.x + point_2.x) / 2,
-        y: (point_1.y + point_2.y) / 2,
-    }
-}
-
 enum Location {
     At(Point),
     From(Point, String),
@@ -48,7 +41,7 @@ enum Location {
 
 impl fmt::Display for Point {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{},{}", self.x, self.y)
+        write!(f, "{},{}", self.x.round() as i64, self.y.round() as i64)
     }
 }
 
@@ -88,22 +81,30 @@ impl FromStr for Location {
     }
 }
 
-fn solve(location: &Location, solved: &HashMap<String, Point>) -> Option<Point> {
-    match location {
-        At(point) => Some(*point),
-        From(position, other) => {
-            if solved.contains_key(other) {
-                Some(*position + solved[other])
-            } else {
-                None
-            }
-        }
-        Between(point_1, point_2) => {
-            if solved.contains_key(point_1) && solved.contains_key(point_2) {
-                Some(midpoint(solved[point_1], solved[point_2]))
-            } else {
-                None
-            }
+struct Equation {
+    coefficients: HashMap<String, f64>,
+    position: Point,
+}
+
+impl Equation {
+    fn from_location(name: &str, location: &Location) -> Equation {
+        match location {
+            At(point) => Equation {
+                coefficients: HashMap::from([(name.to_owned(), 1.0)]),
+                position: *point,
+            },
+            From(point, other_point) => Equation {
+                coefficients: HashMap::from([(name.to_owned(), 1.0), (other_point.clone(), -1.0)]),
+                position: *point,
+            },
+            Between(point, other_point) => Equation {
+                coefficients: HashMap::from([
+                    (name.to_owned(), 2.0),
+                    (point.clone(), -1.0),
+                    (other_point.clone(), -1.0),
+                ]),
+                position: Point { x: 0.0, y: 0.0 },
+            },
         }
     }
 }
@@ -113,44 +114,64 @@ fn parse_line(line: &str) -> Option<(String, Location)> {
     Some((name.to_owned(), rest.parse().ok()?))
 }
 
-fn solve_locations(input: &str, target_location: &str) -> Option<String> {
-    let mut solved = HashMap::new();
-    let mut pending = VecDeque::new();
-    for (name, location) in input.trim().lines().filter_map(parse_line) {
-        match location {
-            At(point) => {
-                solved.insert(name, point);
-            }
-            From(_, _) => {
-                pending.push_back((name, location));
-            }
-            Between(_, _) => {
-                pending.push_back((name, location));
-            }
+fn gauss_eliminate(eq_1: &mut Equation, eq_2: &Equation, point: &str) {
+    if let Some(coef) = eq_1
+        .coefficients
+        .get(point)
+        .copied()
+        .filter(|coef| coef.abs() >= 1e-20)
+    {
+        for (node, value) in &eq_2.coefficients {
+            *eq_1.coefficients.entry(node.to_string()).or_insert(0.0) -= value * coef;
         }
+        eq_1.position = Point {
+            x: eq_1.position.x - eq_2.position.x * coef,
+            y: eq_1.position.y - eq_2.position.y * coef,
+        };
+        eq_1.coefficients.retain(|_, v| v.abs() >= 1e-20);
     }
-    while !pending.is_empty() {
-        if let Some((next_name, next_location)) = pending.pop_front() {
-            if solved.contains_key(&next_name) {continue}
-            if let Some(point) = solve(&next_location, &solved) {
-                if next_name == target_location {
-                    return Some(format!("{point}"));
+}
+
+fn solve_linear(input: &str, target: &str) -> Option<String> {
+    let parsed_lines: Vec<(String, Location)> =
+        input.trim().lines().filter_map(parse_line).collect();
+    let mut processed_rows: HashMap<String, Equation> = HashMap::new();
+    for (point, location) in parsed_lines {
+        let mut row_eq = Equation::from_location(&point, &location);
+        for (other_point, other_row_eq) in &processed_rows {
+            gauss_eliminate(&mut row_eq, other_row_eq, other_point);
+        }
+        if let Some((first_point, first_coef)) = row_eq
+            .coefficients
+            .iter()
+            .find(|(_, coef)| coef.abs() >= 1e-20)
+            .map(|(point, coef)| (point.clone(), *coef))
+        {
+            {
+                for current_coef in row_eq.coefficients.values_mut() {
+                    *current_coef /= first_coef;
                 }
-                solved.insert(next_name, point);
-            } else {
-                pending.push_back((next_name, next_location));
+                row_eq.position = Point {
+                    x: row_eq.position.x / first_coef,
+                    y: row_eq.position.y / first_coef,
+                };
             }
+            for other_eq in processed_rows.values_mut() {
+                gauss_eliminate(other_eq, &row_eq, &first_point);
+            }
+            processed_rows.insert(first_point.to_string(), row_eq);
         }
     }
-    None
+    let solution = processed_rows[target].position;
+    Some(format!("{solution}"))
 }
 
 pub fn part_one(input: &str) -> Option<String> {
-    solve_locations(input, "SHOVEL")
+    solve_linear(input, "SHOVEL")
 }
 
 pub fn part_two(input: &str) -> Option<String> {
-    solve_locations(input, "X")
+    solve_linear(input, "X")
 }
 
 #[cfg(test)]
