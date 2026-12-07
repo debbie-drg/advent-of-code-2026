@@ -2,7 +2,7 @@ advent_of_code::solution!(7);
 use Location::*;
 use std::collections::HashMap;
 use std::fmt;
-use std::ops::{Add, Sub};
+use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Sub, SubAssign};
 use std::str::FromStr;
 
 #[derive(Clone, Copy)]
@@ -22,6 +22,12 @@ impl Add for Point {
     }
 }
 
+impl AddAssign for Point {
+    fn add_assign(&mut self, other: Self) {
+        *self = *self + other
+    }
+}
+
 impl Sub for Point {
     type Output = Self;
 
@@ -30,6 +36,46 @@ impl Sub for Point {
             x: self.x - other.x,
             y: self.y - other.y,
         }
+    }
+}
+
+impl SubAssign for Point {
+    fn sub_assign(&mut self, other: Self) {
+        *self = *self - other
+    }
+}
+
+impl Mul<f64> for Point {
+    type Output = Self;
+
+    fn mul(self, value: f64) -> Self {
+        Self {
+            x: self.x * value,
+            y: self.y * value,
+        }
+    }
+}
+
+impl MulAssign<f64> for Point {
+    fn mul_assign(&mut self, value: f64) {
+        *self = *self * value
+    }
+}
+
+impl Div<f64> for Point {
+    type Output = Self;
+
+    fn div(self, value: f64) -> Self {
+        Self {
+            x: self.x / value,
+            y: self.y / value,
+        }
+    }
+}
+
+impl DivAssign<f64> for Point {
+    fn div_assign(&mut self, value: f64) {
+        *self = *self / value
     }
 }
 
@@ -124,10 +170,7 @@ fn gauss_eliminate(eq_1: &mut Equation, eq_2: &Equation, point: &str) {
         for (node, value) in &eq_2.coefficients {
             *eq_1.coefficients.entry(node.to_string()).or_insert(0.0) -= value * coef;
         }
-        eq_1.position = Point {
-            x: eq_1.position.x - eq_2.position.x * coef,
-            y: eq_1.position.y - eq_2.position.y * coef,
-        };
+        eq_1.position -= eq_2.position * coef;
         eq_1.coefficients.retain(|_, v| v.abs() >= 1e-20);
     }
 }
@@ -151,10 +194,7 @@ fn solve_linear(input: &str, target: &str) -> Option<String> {
                 for current_coef in row_eq.coefficients.values_mut() {
                     *current_coef /= first_coef;
                 }
-                row_eq.position = Point {
-                    x: row_eq.position.x / first_coef,
-                    y: row_eq.position.y / first_coef,
-                };
+                row_eq.position /= first_coef;
             }
             for other_eq in processed_rows.values_mut() {
                 gauss_eliminate(other_eq, &row_eq, &first_point);
