@@ -17,7 +17,7 @@ fn parse_input(input: &str) -> Option<(String, usize, usize)> {
         .trim()
         .parse::<usize>()
         .ok()?;
-    Some((seed, start, length))
+    Some((seed, start - 1, length))
 }
 
 fn find_index(index: usize, seed_len: usize) -> usize {
@@ -37,7 +37,7 @@ fn find_pass(input: &str, extend: bool) -> Option<String> {
         start += 100000000000000;
     }
     String::from_utf8(
-        ((start - 1)..(start - 1 + length))
+        (start..(start + length))
             .map(|index| find_index(index, pass.len()))
             .map(|index| pass.as_bytes()[index])
             .collect(),
