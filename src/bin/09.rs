@@ -1,132 +1,179 @@
 advent_of_code::solution!(9);
 use std::collections::HashMap;
+use std::ops::Add;
 
-type Pos = (i64, i64);
-type Grid = HashMap<Pos, Vec<Pos>>;
-
-struct Shape {
-    tile: u8,
-    directions: [Pos; 2],
-    cost: u64,
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Point {
+    x: i64,
+    y: i64,
 }
 
-const UP: Pos = (-1, 0);
-const DOWN: Pos = (1, 0);
-const LEFT: Pos = (0, -1);
-const RIGHT: Pos = (0, 1);
+impl Add for Point {
+    type Output = Self;
 
-const ALL_DIRECTIONS: [Pos; 4] = [UP, DOWN, LEFT, RIGHT];
+    fn add(self, other: Self) -> Self {
+        Self {
+            x: self.x + other.x,
+            y: self.y + other.y,
+        }
+    }
+}
 
-const SHAPES: [Shape; 6] = [
-    Shape { tile: b'|', directions: [UP, DOWN], cost: 2 },
-    Shape { tile: b'-', directions: [LEFT, RIGHT], cost: 3 },
-    Shape { tile: b'F', directions: [DOWN, RIGHT], cost: 5 },
-    Shape { tile: b'7', directions: [DOWN, LEFT], cost: 7 },
-    Shape { tile: b'L', directions: [UP, RIGHT], cost: 11 },
-    Shape { tile: b'J', directions: [UP, LEFT], cost: 13 },
-];
+impl From<(i64, i64)> for Point {
+    fn from(value: (i64, i64)) -> Self {
+        Point {
+            x: value.0,
+            y: value.1,
+        }
+    }
+}
 
-fn step(p: Pos, direction: Pos) -> Pos {
-    (p.0 + direction.0, p.1 + direction.1)
+type Grid = HashMap<Point, Vec<Point>>;
+
+const UP: Point = Point { x: -1, y: 0 };
+const DOWN: Point = Point { x: 1, y: 0 };
+const LEFT: Point = Point { x: 0, y: -1 };
+const RIGHT: Point = Point { x: 0, y: 1 };
+
+const ALL_DIRECTIONS: [Point; 4] = [UP, DOWN, LEFT, RIGHT];
+
+fn shape_direction(shape: u8) -> Option<[Point; 2]> {
+    Some(match shape {
+        b'|' => [UP, DOWN],
+        b'-' => [LEFT, RIGHT],
+        b'F' => [DOWN, RIGHT],
+        b'7' => [DOWN, LEFT],
+        b'L' => [UP, RIGHT],
+        b'J' => [UP, LEFT],
+        _ => return None,
+    })
+}
+
+fn get_shape(point: Point, neighbours: &[Point]) -> Option<u8> {
+    if neighbours.len() != 2 {
+        return None;
+    }
+    b"|-F7LJ".iter().copied().find(|&shape| {
+        let [dir_1, dir_2] = shape_direction(shape).unwrap();
+        neighbours.contains(&(point + dir_1)) && neighbours.contains(&(point + dir_2))
+    })
+}
+
+fn shape_cost(shape: u8) -> i64 {
+    match shape {
+        b'|' => 2,
+        b'-' => 3,
+        b'F' => 5,
+        b'7' => 7,
+        b'L' => 11,
+        b'J' => 13,
+        _ => 0,
+    }
 }
 
 fn parse(input: &str) -> Grid {
     let mut grid = HashMap::new();
-    for (row, line) in input.lines().enumerate() {
+    for (row, line) in input.trim().lines().enumerate() {
         for (col, tile) in line.bytes().enumerate() {
-            let directions: &[Pos] = match SHAPES.iter().find(|shape| shape.tile == tile) {
-                Some(shape) => &shape.directions,
-                None if tile == b'.' => &ALL_DIRECTIONS,
-                None => continue,
-            };
-            let p = (row as i64, col as i64);
-            let neighbours = directions.iter().map(|&d| step(p, d)).collect();
-            grid.insert(p, neighbours);
+            let point = Point::from((row as i64, col as i64));
+            let neighbours: Vec<Point>;
+            if let Some(directions) = shape_direction(tile) {
+                neighbours = directions
+                    .iter()
+                    .map(|direction| *direction + point)
+                    .collect();
+            } else if tile == b'.' {
+                neighbours = ALL_DIRECTIONS
+                    .iter()
+                    .map(|direction| *direction + point)
+                    .collect();
+            } else {
+                continue;
+            }
+            grid.insert(point, neighbours);
         }
     }
     grid
 }
 
-fn is_decided(grid: &Grid, p: Pos) -> bool {
-    grid[&p].len() == 2
+fn is_decided(grid: &Grid, point: Point) -> bool {
+    grid[&point].len() == 2
 }
 
-fn links_back(grid: &Grid, from: Pos, to: Pos) -> bool {
-    grid.get(&to).is_some_and(|links| links.contains(&from))
+fn links_back(grid: &Grid, start: Point, end: Point) -> bool {
+    grid.get(&end)
+        .is_some_and(|neighbours| neighbours.contains(&start))
 }
 
-fn chain_end(grid: &Grid, p: Pos, first: Pos) -> (Pos, usize) {
-    let (mut previous, mut current, mut chain_length) = (p, first, 2);
-    while current != p && is_decided(grid, current) {
-        let next = grid[&current].iter().copied().find(|&q| q != previous).unwrap();
-        (previous, current, chain_length) = (current, next, chain_length + 1);
+fn build_chain_from(start: Point, next: Point, grid: &Grid) -> Option<(Point, usize)> {
+    let (mut previous, mut current, mut chain_length) = (start, next, 2);
+    while current != start && is_decided(grid, current) {
+        let next = grid[&current].iter().find(|&q| *q != previous)?;
+        (previous, current, chain_length) = (current, *next, chain_length + 1);
     }
-    (current, chain_length)
+    Some((current, chain_length))
 }
 
-fn narrow_links(grid: &Grid, p: Pos, single_loop: bool) -> Vec<Pos> {
-    let mut links: Vec<Pos> = grid[&p].iter().copied().filter(|&q| links_back(grid, p, q)).collect();
-    let decided: Vec<Pos> = links.iter().copied().filter(|&q| is_decided(grid, q)).collect();
+fn check_valid_neighbours(point: Point, grid: &Grid, check_chains: bool) -> Option<Vec<Point>> {
+    let mut valid_neighbours: Vec<Point> = grid[&point]
+        .iter()
+        .copied()
+        .filter(|neighbour| links_back(grid, point, *neighbour))
+        .collect();
+    let decided_neighbours: Vec<Point> = valid_neighbours
+        .iter()
+        .copied()
+        .filter(|neighbour| is_decided(grid, *neighbour))
+        .collect();
 
-    if decided.len() == 2 {
-        return decided;
+    if decided_neighbours.len() == 2 {
+        return Some(decided_neighbours);
     }
 
-    if single_loop && decided.len() == 1 {
-        let (end, chain_length) = chain_end(grid, p, decided[0]);
-        let linking_to_end_leaves_tiles_out = chain_length < grid.len();
-        if linking_to_end_leaves_tiles_out {
-            links.retain(|&q| q != end);
+    if check_chains && decided_neighbours.len() == 1 {
+        let decided_neighbour = decided_neighbours[0];
+        let (chain_end, chain_length) = build_chain_from(point, decided_neighbour, grid)?;
+        if chain_length < grid.len() {
+            valid_neighbours.retain(|neighbour| *neighbour != chain_end);
         }
     }
-
-    links
+    Some(valid_neighbours)
 }
 
-fn solve(grid: &mut Grid, single_loop: bool) {
-    let positions: Vec<Pos> = grid.keys().copied().collect();
+fn fill_grid(grid: &mut Grid, check_chains: bool) {
+    let positions: Vec<Point> = grid.keys().copied().collect();
     let mut changed = true;
 
     while changed {
         changed = false;
-        for &p in &positions {
-            let links = narrow_links(grid, p, single_loop);
-            if links != grid[&p] {
-                grid.insert(p, links);
-                changed = true;
+        for &point in &positions {
+            if let Some(valid_neighbours) = check_valid_neighbours(point, grid, check_chains) {
+                if valid_neighbours != grid[&point] {
+                    grid.insert(point, valid_neighbours);
+                    changed = true;
+                }
             }
         }
     }
 }
 
-fn shape_of(p: Pos, links: &[Pos]) -> Option<&'static Shape> {
-    if links.len() != 2 {
-        return None;
-    }
-    SHAPES
-        .iter()
-        .find(|shape| shape.directions.iter().all(|&d| links.contains(&step(p, d))))
-}
-
-fn print_time(grid: &Grid) -> u64 {
+fn print_time(grid: &Grid) -> i64 {
     grid.iter()
-        .filter_map(|(&(row, col), links)| {
-            let shape = shape_of((row, col), links)?;
-            let position_factor = 1 + row as u64 + 1000 * col as u64;
-            Some(shape.cost * position_factor)
+        .filter_map(|(key, value)| {
+            Some((key.x + 1 + key.y * 1000) * shape_cost(get_shape(*key, value)?))
         })
         .sum()
 }
 
-pub fn part_one(input: &str) -> Option<u64> {
+pub fn part_one(input: &str) -> Option<i64> {
     let mut grid = parse(input);
-    solve(&mut grid, false);
+    fill_grid(&mut grid, false);
     Some(print_time(&grid))
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
+pub fn part_two(input: &str) -> Option<i64> {
     let mut grid = parse(input);
-    solve(&mut grid, true);
+    fill_grid(&mut grid, true);
     Some(print_time(&grid))
 }
 
