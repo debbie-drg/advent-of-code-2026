@@ -141,17 +141,21 @@ fn check_valid_neighbours(point: Point, grid: &Grid, check_chains: bool) -> Opti
 }
 
 fn fill_grid(grid: &mut Grid, check_chains: bool) {
-    let mut positions: Vec<Point> = grid.keys().copied().filter(|position| grid[position].len() > 2).collect();
+    let mut positions: Vec<Point> = grid
+        .keys()
+        .copied()
+        .filter(|position| grid[position].len() > 2)
+        .collect();
     let mut changed = true;
 
     while changed {
         changed = false;
         for &point in &positions {
-            if let Some(valid_neighbours) = check_valid_neighbours(point, grid, check_chains) {
-                if valid_neighbours != grid[&point] {
-                    grid.insert(point, valid_neighbours);
-                    changed = true;
-                }
+            if let Some(valid_neighbours) = check_valid_neighbours(point, grid, check_chains)
+                && valid_neighbours != grid[&point]
+            {
+                grid.insert(point, valid_neighbours);
+                changed = true;
             }
         }
         positions.retain(|position| grid[position].len() > 2);
