@@ -160,8 +160,8 @@ fn fill_grid(grid: &mut Grid, check_chains: bool) {
 
 fn print_time(grid: &Grid) -> i64 {
     grid.iter()
-        .filter_map(|(key, value)| {
-            Some((key.x + 1 + key.y * 1000) * shape_cost(get_shape(*key, value)?))
+        .filter_map(|(position, neighbours)| {
+            Some((position.x + 1 + position.y * 1000) * shape_cost(get_shape(*position, neighbours)?))
         })
         .sum()
 }
