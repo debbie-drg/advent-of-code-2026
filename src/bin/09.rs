@@ -1,168 +1,133 @@
 advent_of_code::solution!(9);
 use std::collections::HashMap;
 
-const fn time_cost(trace: u8) -> Option<u64> {
-    match trace {
-        b'|' => Some(2),
-        b'-' => Some(3),
-        b'F' => Some(5),
-        b'7' => Some(7),
-        b'L' => Some(11),
-        b'J' => Some(13),
-        _ => None,
+type Pos = (i64, i64);
+type Grid = HashMap<Pos, Vec<Pos>>;
+
+struct Shape {
+    tile: u8,
+    directions: [Pos; 2],
+    cost: u64,
+}
+
+const UP: Pos = (-1, 0);
+const DOWN: Pos = (1, 0);
+const LEFT: Pos = (0, -1);
+const RIGHT: Pos = (0, 1);
+
+const ALL_DIRECTIONS: [Pos; 4] = [UP, DOWN, LEFT, RIGHT];
+
+const SHAPES: [Shape; 6] = [
+    Shape { tile: b'|', directions: [UP, DOWN], cost: 2 },
+    Shape { tile: b'-', directions: [LEFT, RIGHT], cost: 3 },
+    Shape { tile: b'F', directions: [DOWN, RIGHT], cost: 5 },
+    Shape { tile: b'7', directions: [DOWN, LEFT], cost: 7 },
+    Shape { tile: b'L', directions: [UP, RIGHT], cost: 11 },
+    Shape { tile: b'J', directions: [UP, LEFT], cost: 13 },
+];
+
+fn step(p: Pos, direction: Pos) -> Pos {
+    (p.0 + direction.0, p.1 + direction.1)
+}
+
+fn parse(input: &str) -> Grid {
+    let mut grid = HashMap::new();
+    for (row, line) in input.lines().enumerate() {
+        for (col, tile) in line.bytes().enumerate() {
+            let directions: &[Pos] = match SHAPES.iter().find(|shape| shape.tile == tile) {
+                Some(shape) => &shape.directions,
+                None if tile == b'.' => &ALL_DIRECTIONS,
+                None => continue,
+            };
+            let p = (row as i64, col as i64);
+            let neighbours = directions.iter().map(|&d| step(p, d)).collect();
+            grid.insert(p, neighbours);
+        }
     }
+    grid
 }
 
-const fn shape(x_comp: Direction, y_comp: Direction) -> u8 {
-    use Direction::*;
-    match (x_comp, y_comp) {
-        (Top, Bottom) => b'|',
-        (Left, Right) => b'-',
-        (Bottom, Right) => b'F',
-        (Bottom, Left) => b'7',
-        (Top, Right) => b'L',
-        (Top, Left) => b'J',
-        _ => unreachable!(),
+fn is_decided(grid: &Grid, p: Pos) -> bool {
+    grid[&p].len() == 2
+}
+
+fn links_back(grid: &Grid, from: Pos, to: Pos) -> bool {
+    grid.get(&to).is_some_and(|links| links.contains(&from))
+}
+
+fn chain_end(grid: &Grid, p: Pos, first: Pos) -> (Pos, usize) {
+    let (mut previous, mut current, mut chain_length) = (p, first, 2);
+    while current != p && is_decided(grid, current) {
+        let next = grid[&current].iter().copied().find(|&q| q != previous).unwrap();
+        (previous, current, chain_length) = (current, next, chain_length + 1);
     }
+    (current, chain_length)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Direction {
-    Top,
-    Bottom,
-    Left,
-    Right,
-}
+fn narrow_links(grid: &Grid, p: Pos, single_loop: bool) -> Vec<Pos> {
+    let mut links: Vec<Pos> = grid[&p].iter().copied().filter(|&q| links_back(grid, p, q)).collect();
+    let decided: Vec<Pos> = links.iter().copied().filter(|&q| is_decided(grid, q)).collect();
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Link {
-    Must,
-    May,
-    Never,
-}
+    if decided.len() == 2 {
+        return decided;
+    }
 
-impl Direction {
-    const ALL: [Direction; 4] = [Self::Top, Self::Bottom, Self::Left, Self::Right];
-
-    const fn delta(self) -> (i64, i64) {
-        match self {
-            Self::Top => (-1, 0),
-            Self::Bottom => (1, 0),
-            Self::Left => (0, -1),
-            Self::Right => (0, 1),
+    if single_loop && decided.len() == 1 {
+        let (end, chain_length) = chain_end(grid, p, decided[0]);
+        let linking_to_end_leaves_tiles_out = chain_length < grid.len();
+        if linking_to_end_leaves_tiles_out {
+            links.retain(|&q| q != end);
         }
     }
 
-    const fn allowed(self) -> [u8; 3] {
-        match self {
-            Self::Top => *b"|F7",
-            Self::Bottom => *b"|LJ",
-            Self::Left => *b"-LF",
-            Self::Right => *b"-7J",
-        }
-    }
+    links
 }
 
-fn link(
-    position: (i64, i64),
-    direction: Direction,
-    map: &HashMap<(i64, i64), u8>,
-    size: (i64, i64),
-) -> Link {
-    let (dr, dc) = direction.delta();
-    let next = (position.0 + dr, position.1 + dc);
+fn solve(grid: &mut Grid, single_loop: bool) {
+    let positions: Vec<Pos> = grid.keys().copied().collect();
+    let mut changed = true;
 
-    if !(0..size.0).contains(&next.0) || !(0..size.1).contains(&next.1) {
-        return Link::Never;
-    }
-
-    match map.get(&next) {
-        None => Link::May,
-        Some(tile) if direction.allowed().contains(tile) => Link::Must,
-        Some(_) => Link::Never,
-    }
-}
-
-type Map = HashMap<(i64, i64), u8>;
-
-#[allow(clippy::type_complexity)]
-fn parse_map(input: &str) -> Option<(Map, Vec<(i64, i64)>, (i64, i64))> {
-    let lines: Vec<&str> = input.trim().lines().collect();
-    let size = (lines.len() as i64, lines.first()?.len() as i64);
-
-    let mut map = HashMap::new();
-    let mut damaged = Vec::new();
-    for (row_index, row) in lines.iter().enumerate() {
-        for (col_index, char) in row.bytes().enumerate() {
-            let position = (row_index as i64, col_index as i64);
-            if char == b'.' {
-                damaged.push(position);
-            } else {
-                map.insert(position, char);
+    while changed {
+        changed = false;
+        for &p in &positions {
+            let links = narrow_links(grid, p, single_loop);
+            if links != grid[&p] {
+                grid.insert(p, links);
+                changed = true;
             }
         }
     }
-    Some((map, damaged, size))
 }
 
-fn repair(map: &mut Map, mut damaged: Vec<(i64, i64)>, size: (i64, i64)) {
-    loop {
-        let before = damaged.len();
-        damaged.retain(|&position| match deduce(position, map, size) {
-            Some(tile) => {
-                map.insert(position, tile);
-                false
-            }
-            None => true,
-        });
-        if damaged.len() == before {
-            break;
-        }
-    }
-}
-
-fn deduce(position: (i64, i64), map: &Map, size: (i64, i64)) -> Option<u8> {
-    let mut must = Vec::new();
-    let mut open = Vec::new();
-
-    for direction in Direction::ALL {
-        match link(position, direction, map, size) {
-            Link::Must => {
-                must.push(direction);
-                open.push(direction);
-            }
-            Link::May => open.push(direction),
-            Link::Never => {}
-        }
-    }
-
-    let sides = if must.len() == 2 {
-        must
-    } else if open.len() == 2 {
-        open
-    } else {
+fn shape_of(p: Pos, links: &[Pos]) -> Option<&'static Shape> {
+    if links.len() != 2 {
         return None;
-    };
+    }
+    SHAPES
+        .iter()
+        .find(|shape| shape.directions.iter().all(|&d| links.contains(&step(p, d))))
+}
 
-    Some(shape(sides[0], sides[1]))
+fn print_time(grid: &Grid) -> u64 {
+    grid.iter()
+        .filter_map(|(&(row, col), links)| {
+            let shape = shape_of((row, col), links)?;
+            let position_factor = 1 + row as u64 + 1000 * col as u64;
+            Some(shape.cost * position_factor)
+        })
+        .sum()
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let (mut map, damaged, size) = parse_map(input)?;
-    repair(&mut map, damaged, size);
-
-    let total = map
-        .iter()
-        .filter_map(|(&(row, col), &tile)| {
-            let factor = 1 + row as u64 + 1000 * col as u64;
-            time_cost(tile).map(|cost| cost * factor)
-        })
-        .sum();
-    Some(total)
+    let mut grid = parse(input);
+    solve(&mut grid, false);
+    Some(print_time(&grid))
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    None
+    let mut grid = parse(input);
+    solve(&mut grid, true);
+    Some(print_time(&grid))
 }
 
 #[cfg(test)]
@@ -178,6 +143,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(2663193));
     }
 }
