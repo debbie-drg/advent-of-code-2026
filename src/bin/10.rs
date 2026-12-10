@@ -1,8 +1,8 @@
 advent_of_code::solution!(10);
-use std::collections::{HashMap, HashSet};
-use std::ops::{Add, AddAssign, Sub};
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
+use std::collections::{HashMap, HashSet};
+use std::ops::{Add, AddAssign, Sub};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct Point {
@@ -55,7 +55,9 @@ struct DijkstraState {
 
 impl Ord for DijkstraState {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.cost.cmp(&self.cost)
+        other
+            .cost
+            .cmp(&self.cost)
             .then_with(|| self.position.cmp(&other.position))
     }
 }
@@ -78,10 +80,6 @@ fn neighbours(point: &Point) -> Vec<Point> {
         .iter()
         .map(|direction| *point + *direction)
         .collect()
-}
-
-fn manhattan_distance(point_1: &Point, point_2: &Point) -> i64 {
-    (point_1.x - point_2.x).abs() + (point_1.y - point_2.y).abs()
 }
 
 type Grid = HashMap<Point, Vec<Point>>;
@@ -119,8 +117,11 @@ fn parse_region(input: &str) -> (Grid, Robots, Shelters) {
 fn closest_shelter(grid: &Grid, start: Point, shelter: &Shelters) -> Option<usize> {
     let mut found_distances = HashMap::new();
     let mut heap = BinaryHeap::new();
-    heap.push(DijkstraState{ cost : 0, position : start});
-    while let Some(DijkstraState {cost, position}) = heap.pop() {
+    heap.push(DijkstraState {
+        cost: 0,
+        position: start,
+    });
+    while let Some(DijkstraState { cost, position }) = heap.pop() {
         if shelter.contains(&position) {
             return Some(cost);
         }
@@ -128,8 +129,13 @@ fn closest_shelter(grid: &Grid, start: Point, shelter: &Shelters) -> Option<usiz
             continue;
         }
         for other_node in grid[&position].clone() {
-            let next_state = DijkstraState { cost: cost + 1, position: other_node};
-            let best = found_distances.entry(next_state.position).or_insert(usize::MAX);
+            let next_state = DijkstraState {
+                cost: cost + 1,
+                position: other_node,
+            };
+            let best = found_distances
+                .entry(next_state.position)
+                .or_insert(usize::MAX);
             if *best > next_state.cost {
                 *best = next_state.cost;
                 heap.push(next_state);
@@ -141,7 +147,10 @@ fn closest_shelter(grid: &Grid, start: Point, shelter: &Shelters) -> Option<usiz
 
 fn solve_region(input: &str) -> usize {
     let (grid, robots, shelters) = parse_region(input);
-    robots.iter().filter_map(|start| closest_shelter(&grid, *start, &shelters)).sum()
+    robots
+        .iter()
+        .filter_map(|start| closest_shelter(&grid, *start, &shelters))
+        .sum()
 }
 
 pub fn part_one(input: &str) -> Option<usize> {
