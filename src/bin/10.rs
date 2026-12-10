@@ -1,8 +1,9 @@
 advent_of_code::solution!(10);
 use std::cmp::Ordering;
-use std::collections::BinaryHeap;
+use std::collections::hash_map::Entry;
+use std::collections::{BinaryHeap, VecDeque};
 use std::collections::{HashMap, HashSet};
-use std::ops::{Add, AddAssign, Sub};
+use std::ops::{Add, AddAssign};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct Point {
@@ -27,17 +28,6 @@ impl AddAssign for Point {
     }
 }
 
-impl Sub for Point {
-    type Output = Self;
-
-    fn sub(self, other: Self) -> Self {
-        Self {
-            x: self.x - other.x,
-            y: self.y - other.y,
-        }
-    }
-}
-
 impl From<(i64, i64)> for Point {
     fn from(value: (i64, i64)) -> Self {
         Point {
@@ -47,22 +37,24 @@ impl From<(i64, i64)> for Point {
     }
 }
 
-#[derive(Copy, Clone, Eq, PartialEq)]
-struct DijkstraState {
+#[derive(Clone, Eq, PartialEq)]
+struct State {
     cost: usize,
-    position: Point,
+    distance: usize,
+    positions: Vec<Point>,
 }
 
-impl Ord for DijkstraState {
+impl Ord for State {
     fn cmp(&self, other: &Self) -> Ordering {
         other
             .cost
             .cmp(&self.cost)
-            .then_with(|| self.position.cmp(&other.position))
+            .then_with(|| self.distance.cmp(&other.distance))
+            .then_with(|| self.positions.cmp(&other.positions))
     }
 }
 
-impl PartialOrd for DijkstraState {
+impl PartialOrd for State {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -75,69 +67,108 @@ const RIGHT: Point = Point { x: 0, y: 1 };
 
 const ALL_DIRECTIONS: [Point; 4] = [UP, DOWN, LEFT, RIGHT];
 
-fn neighbours(point: &Point) -> Vec<Point> {
-    ALL_DIRECTIONS
-        .iter()
-        .map(|direction| *point + *direction)
-        .collect()
-}
-
-type Grid = HashMap<Point, Vec<Point>>;
+type Grid = HashSet<Point>;
 type Robots = Vec<Point>;
 type Shelters = HashSet<Point>;
+type DistancesShelters = HashMap<Point, usize>;
 
 fn parse_region(input: &str) -> (Grid, Robots, Shelters) {
-    let mut grid = HashMap::new();
+    let mut grid = HashSet::new();
     let mut robots = Vec::new();
     let mut shelters = HashSet::new();
-    let mut points = HashSet::new();
     for (row, line) in input.trim().lines().enumerate() {
         for (col, tile) in line.bytes().enumerate() {
             if tile == b'#' {
                 continue;
             };
             let current_point = Point::from((row as i64, col as i64));
-            if tile == b'@' {
+            if tile == b'S' {
                 shelters.insert(current_point);
             };
-            if tile == b'S' {
+            if tile == b'@' {
                 robots.push(current_point)
             }
-            points.insert(current_point);
+            grid.insert(current_point);
         }
-    }
-    for point in &points {
-        let mut valid_neighbours = neighbours(point);
-        valid_neighbours.retain(|neighbour| points.contains(neighbour));
-        grid.insert(*point, valid_neighbours);
     }
     (grid, robots, shelters)
 }
 
-fn closest_shelter(grid: &Grid, start: Point, shelter: &Shelters) -> Option<usize> {
+fn try_move(grid: &Grid, start: &Point, direction: &Point) -> Point {
+    let next_point = *start + *direction;
+    if grid.contains(&next_point) {
+        next_point
+    } else {
+        *start
+    }
+}
+
+fn distances_from_shelters(grid: &Grid, shelters: &Shelters) -> DistancesShelters {
+    let mut remaining = VecDeque::new();
+    let mut distances = HashMap::new();
+    for shelter in shelters {
+        distances.insert(*shelter, 0);
+        remaining.push_back(*shelter);
+    }
+    while !remaining.is_empty() {
+        let current = remaining.pop_front().unwrap();
+        let current_distance = distances[&current];
+        let next: Vec<Point> = ALL_DIRECTIONS
+            .iter()
+            .map(|direction| try_move(grid, &current, direction))
+            .collect();
+        for next_point in next {
+            if let Entry::Vacant(vacant_entry) = distances.entry(next_point) {
+                vacant_entry.insert(current_distance + 1);
+                remaining.push_back(next_point);
+            }
+        }
+    }
+    distances
+}
+
+fn cost_distances_to_shelter(distances: &DistancesShelters, robots: &Robots) -> usize {
+    robots.iter().map(|robot| distances[robot]).max().unwrap()
+}
+
+fn closest_shelter_broadcast(grid: &Grid, robots: &Robots, shelters: &Shelters) -> Option<usize> {
+    let shelter_distances = distances_from_shelters(grid, shelters);
     let mut found_distances = HashMap::new();
     let mut heap = BinaryHeap::new();
-    heap.push(DijkstraState {
-        cost: 0,
-        position: start,
+    heap.push(State {
+        cost: cost_distances_to_shelter(&shelter_distances, robots),
+        distance: 0,
+        positions: robots.clone(),
     });
-    while let Some(DijkstraState { cost, position }) = heap.pop() {
-        if shelter.contains(&position) {
-            return Some(cost);
+    while let Some(State {
+        cost: _,
+        distance,
+        positions,
+    }) = heap.pop()
+    {
+        if positions.iter().all(|robot| shelters.contains(robot)) {
+            return Some(distance);
         }
-        if *found_distances.entry(position).or_insert(cost) < cost {
+        if found_distances
+            .get(&positions)
+            .is_some_and(|&d| d < distance)
+        {
             continue;
         }
-        for other_node in grid[&position].clone() {
-            let next_state = DijkstraState {
-                cost: cost + 1,
-                position: other_node,
+
+        for direction in ALL_DIRECTIONS {
+            let next_positions: Vec<Point> = positions
+                .iter()
+                .map(|robot| try_move(grid, robot, &direction))
+                .collect();
+            let next_state = State {
+                cost: distance + 1 + cost_distances_to_shelter(&shelter_distances, &next_positions),
+                distance: distance + 1,
+                positions: next_positions.clone(),
             };
-            let best = found_distances
-                .entry(next_state.position)
-                .or_insert(usize::MAX);
-            if *best > next_state.cost {
-                *best = next_state.cost;
+            let best = found_distances.entry(next_positions).or_insert(usize::MAX);
+            if *best > next_state.distance {
+                *best = next_state.distance;
                 heap.push(next_state);
             }
         }
@@ -145,20 +176,28 @@ fn closest_shelter(grid: &Grid, start: Point, shelter: &Shelters) -> Option<usiz
     None
 }
 
-fn solve_region(input: &str) -> usize {
+fn solve_region_individually(input: &str) -> usize {
     let (grid, robots, shelters) = parse_region(input);
-    robots
-        .iter()
-        .filter_map(|start| closest_shelter(&grid, *start, &shelters))
-        .sum()
+    let distances = distances_from_shelters(&grid, &shelters);
+    robots.iter().map(|robot| distances[robot]).sum()
+}
+
+fn solve_region_broadcast(input: &str) -> Option<usize> {
+    let (grid, robots, shelters) = parse_region(input);
+    closest_shelter_broadcast(&grid, &robots, &shelters)
 }
 
 pub fn part_one(input: &str) -> Option<usize> {
-    Some(input.trim().split("\n\n").map(solve_region).product())
+    Some(input.split("\n\n").map(solve_region_individually).product())
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
-    None
+pub fn part_two(input: &str) -> Option<usize> {
+    Some(
+        input
+            .split("\n\n")
+            .filter_map(solve_region_broadcast)
+            .product(),
+    )
 }
 
 #[cfg(test)]
@@ -174,6 +213,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(21 * 16 * 34));
     }
 }
