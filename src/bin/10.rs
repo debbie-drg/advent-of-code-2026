@@ -192,12 +192,15 @@ pub fn part_one(input: &str) -> Option<usize> {
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    std::thread::scope(|s| {
+    std::thread::scope(|scope| {
         let handles: Vec<_> = input
             .split("\n\n")
-            .map(|region| s.spawn(move || solve_region_broadcast(region)))
+            .map(|region| scope.spawn(move || solve_region_broadcast(region)))
             .collect();
-        handles.into_iter().map(|h| h.join().unwrap()).product()
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .product()
     })
 }
 
