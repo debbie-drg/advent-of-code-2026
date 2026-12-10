@@ -1,8 +1,8 @@
 advent_of_code::solution!(10);
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use std::collections::{BinaryHeap, VecDeque};
-use std::collections::{HashMap, HashSet};
 use std::ops::{Add, AddAssign};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -67,15 +67,15 @@ const RIGHT: Point = Point { x: 0, y: 1 };
 
 const ALL_DIRECTIONS: [Point; 4] = [UP, DOWN, LEFT, RIGHT];
 
-type Grid = HashSet<Point>;
+type Grid = FxHashSet<Point>;
 type Robots = Vec<Point>;
-type Shelters = HashSet<Point>;
-type DistancesShelters = HashMap<Point, usize>;
+type Shelters = FxHashSet<Point>;
+type DistancesShelters = FxHashMap<Point, usize>;
 
 fn parse_region(input: &str) -> (Grid, Robots, Shelters) {
-    let mut grid = HashSet::new();
+    let mut grid = FxHashSet::default();
     let mut robots = Vec::new();
-    let mut shelters = HashSet::new();
+    let mut shelters = FxHashSet::default();
     for (row, line) in input.trim().lines().enumerate() {
         for (col, tile) in line.bytes().enumerate() {
             if tile == b'#' {
@@ -105,7 +105,7 @@ fn try_move(grid: &Grid, start: &Point, direction: &Point) -> Point {
 
 fn distances_from_shelters(grid: &Grid, shelters: &Shelters) -> DistancesShelters {
     let mut remaining = VecDeque::new();
-    let mut distances = HashMap::new();
+    let mut distances = FxHashMap::default();
     for shelter in shelters {
         distances.insert(*shelter, 0);
         remaining.push_back(*shelter);
@@ -133,7 +133,7 @@ fn cost_distances_to_shelter(distances: &DistancesShelters, robots: &Robots) -> 
 
 fn closest_shelter_broadcast(grid: &Grid, robots: &Robots, shelters: &Shelters) -> Option<usize> {
     let shelter_distances = distances_from_shelters(grid, shelters);
-    let mut found_distances = HashMap::new();
+    let mut found_distances = FxHashMap::default();
     let mut heap = BinaryHeap::new();
     heap.push(State {
         cost: cost_distances_to_shelter(&shelter_distances, robots),
